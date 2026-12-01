@@ -1,0 +1,53 @@
+// Simulador de flota: hace de GPS de cada unidad y envía lecturas a /api/lecturas.
+// Uso:  npm run simulador            (ocupación normal)
+//       npm run simulador -- --alta  (la primera unidad de cada ruta va casi llena)
+import mongoose from 'mongoose';
+import { pathToFileURL } from 'node:url';
+import { Unidad } from '../models/index.js';
+import { crearEstado, avanzar } from './flota.js';
+
+const API_URL = (process.env.API_URL || 'http://localhost:3000').replace(/\/$/, '');
+const INTERVALO = Number(process.env.INTERVALO || 3) * 1000;
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function enviar(e, l) {
+  const pct = Math.round((l.pasajerosABordo / e.capacidad) * 100);
+  try {
+    const r = await fetch(`${API_URL}/api/lecturas`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(l),
+    });
+    const d = await r.json().catch(() => ({}));
+    const estado = r.ok ? 'ok' : `ERROR ${r.status}: ${d.error || ''}`;
+    console.log(`${e.placa} | ${l.pasajerosABordo}/${e.capacidad} (${pct}%) | ${l.velocidad} km/h | esperando ${l.pasajerosEsperando} | ${estado}`);
+  } catch (err) {
+    console.log(`${e.placa} | no se pudo conectar con ${API_URL} (${err.message})`);
+  }
+}
+
+async function main() {
+  const alta = process.argv.includes('--alta');
+  await mongoose.connect(process.env.MONGODB_URI);
+  const unidades = await Unidad.find({ estado: 'activa', claveDispositivo: { $exists: true, $ne: '' } })
+    .populate({ path: 'ruta', populate: { path: 'paradas.parada' } }).lean();
+  await mongoose.disconnect();
+
+  const validas = unidades.filter((u) => u.ruta?.paradas?.length >= 2);
+  if (!validas.length) {
+    console.error('No hay unidades activas con clave de dispositivo y una ruta de 2 o más paradas.');
+    process.exit(1);
+  }
+
+  const porRuta = {};
+  const flota = validas.map((u) => {
+    const k = (porRuta[u.ruta._id] = (porRuta[u.ruta._id] ?? -1) + 1);
+    return crearEstado(u, k, alta && k === 0);
+  });
+  console.log(`Simulando ${flota.length} unidades contra ${API_URL} (cada ${INTERVALO / 1000} s)${alta ? ' · ocupación alta' : ''}. Ctrl+C para detener.`);
+
+  for (;;) {
+    for (const e of flota) await enviar(e, avanzar(e));
+    await pausa(INTERVALO);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
