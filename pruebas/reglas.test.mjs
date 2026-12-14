@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { distanciaKm, contarConsecutivas, elegirSiguiente, razonPrevia, razonFinal } from '../lib/reglas.js';
+import { distanciaKm, contarConsecutivas, elegirSiguiente, razonPrevia, razonFinal, decidirVerificacion } from '../lib/reglas.js';
 
 const P = (i, lat, lng) => ({ _id: 'p' + i, ubicacion: { coordinates: [lng, lat] } });
 const paradas = [0, 1, 2, 3, 4].map((i) => P(i, -0.18 + i * 0.003, -78.48));
@@ -50,4 +50,16 @@ assert.match(razonFinal({ ...fin, consecutivas: 2 }), /máximo/);
 assert.equal(razonFinal({ ...fin, consecutivas: 1 }), null);
 assert.match(razonFinal({ ...fin, siguiente: null }), /siguiente unidad/);
 assert.match(razonFinal({ ...fin, siguiente: lejos }), /razonable/);
+// verificación de cumplimiento
+const L = (p, v) => ({ paradaSiguiente: p, velocidad: v });
+const omitir = (lecturas) => decidirVerificacion({ tipo: 'omitir_paradas', parada: 'p3', lecturas });
+const parar = (lecturas) => decidirVerificacion({ tipo: 'detenerse_obligatoriamente', parada: 'p3', lecturas });
+assert.equal(omitir([L('p2', 30)]), null);                                  // aún no llega
+assert.equal(omitir([L('p3', 30), L('p3', 25)]), null);                     // se acerca, sin decisión
+assert.equal(omitir([L('p3', 30), L('p3', 25), L('p4', 30)]), 'ejecutada'); // pasó de largo
+assert.equal(omitir([L('p3', 30), L('p3', 0), L('p4', 30)]), 'incumplida'); // se detuvo
+assert.equal(parar([L('p3', 30), L('p3', 0), L('p4', 30)]), 'ejecutada');   // se detuvo
+assert.equal(parar([L('p3', 30), L('p3', 20), L('p4', 30)]), 'incumplida'); // pasó de largo
+assert.equal(parar([L('p3', 30)]), null);
+assert.equal(decidirVerificacion({ tipo: 'otro', parada: 'p3', lecturas: [L('p3', 0)] }), null);
 console.log('TODAS LAS PRUEBAS DE REGLAS PASAN');

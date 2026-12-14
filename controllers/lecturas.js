@@ -1,6 +1,6 @@
 import { conectar } from '../lib/db.js';
 import { DatoTiempoReal, Unidad, Ruta } from '../models/index.js';
-import { evaluarLectura } from './motor.js';
+import { evaluarLectura, verificarAcciones } from './motor.js';
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const entero = (v) => Number.isInteger(v) && v >= 0;
@@ -29,7 +29,9 @@ export async function registrarLectura(body) {
     ubicacion: { type: 'Point', coordinates: [lng, lat] },
   });
   // El motor nunca debe impedir que la lectura quede registrada
+  let verificadas = 0;
+  try { verificadas = await verificarAcciones(dato, unidad); } catch (e) { console.error('Verificación de acciones:', e); }
   let r = { acciones: [], razon: 'error interno del motor (ver los logs del servidor)' };
   try { r = await evaluarLectura(dato, unidad); } catch (e) { console.error('Motor de acciones:', e); }
-  return { estado: 201, id: dato._id, acciones: r.acciones, descarte: r.razon };
+  return { estado: 201, id: dato._id, acciones: r.acciones, verificadas, descarte: r.razon };
 }

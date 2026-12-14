@@ -13,7 +13,7 @@ export function crearEstado(unidad, k, alta) {
   const n = paradas.length;
   const cap = unidad.capacidad;
   const e = {
-    placa: unidad.placa, clave: unidad.claveDispositivo, capacidad: cap, paradas, alta,
+    id: String(unidad._id), placa: unidad.placa, clave: unidad.claveDispositivo, capacidad: cap, paradas, alta,
     siguiente: (((2 - k) % n) + n) % n,
     progreso: Math.random() * 0.5,
     aBordo: alta ? Math.floor(cap * 0.93) : alea(Math.floor(cap * 0.2), Math.floor(cap * 0.6)),
@@ -32,8 +32,10 @@ function lectura(e, pos, velocidad, parada, esperando) {
   };
 }
 
-// Avanza un paso y devuelve la lectura que enviaría el GPS de la unidad
-export function avanzar(e) {
+// Avanza un paso y devuelve la lectura que enviaría el GPS de la unidad.
+// ctl = { omitir: Set, parar: Set } con las paradas indicadas por acciones vigentes de esta unidad.
+// incumple = probabilidad de que el chofer haga lo contrario de lo indicado.
+export function avanzar(e, ctl = {}, incumple = 0) {
   const n = e.paradas.length;
   const destino = e.paradas[e.siguiente];
   const origen = e.paradas[(e.siguiente - 1 + n) % n];
@@ -45,7 +47,18 @@ export function avanzar(e) {
     return lectura(e, pos, alea(15, 45), destino, e.esperando);
   }
 
-  // Llegó a la parada: baja y sube gente. Se reporta detenida (velocidad 0)
+  // Llegó a la parada. Si hay una acción vigente, el chofer la cumple (o, con probabilidad "incumple", hace lo contrario)
+  const id = String(destino._id);
+  const debeOmitir = ctl.omitir?.has(id), debeParar = ctl.parar?.has(id);
+  if ((debeOmitir && Math.random() >= incumple) || (debeParar && Math.random() < incumple)) {
+    const lec = lectura(e, coord(destino), alea(15, 35), destino, e.esperando);   // pasa de largo, sin detenerse
+    e.siguiente = (e.siguiente + 1) % n;
+    e.progreso = 0;
+    nuevaParada(e);
+    return lec;
+  }
+
+  // Se detiene: baja y sube gente. Se reporta detenida (velocidad 0)
   const frac = e.solicitada ? alea(40, 70) : alea(15, 35);
   const baja = Math.max(e.solicitada ? 1 : 0, Math.floor((e.aBordo * frac) / 100));
   e.aBordo -= Math.min(baja, e.aBordo);

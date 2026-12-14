@@ -2,7 +2,8 @@
 
 Módulo de administración (MVC) que alimenta el core del sistema de monitoreo en tiempo real de buses de Quito (SIU/SAE). Proyecto de Ingeniería Web, UDLA.
 
-**Deploy:** https://admin-buses-quito.vercel.app/
+**Deploy:** https://admin-buses-quito.vercel.app/  
+**Video:** (pega aquí el enlace de YouTube)
 
 ## Qué administra
 
@@ -44,27 +45,61 @@ Requiere Node 20 o superior. Ingresa con el correo y la contraseña de `ADMIN_EM
 3. Configura `MONGODB_URI` y `JWT_SECRET` en *Environment Variables*.
 4. Ejecuta `npm run seed` una vez, desde tu máquina, apuntando a la base de Atlas.
 
-## Simulador de flota
+## Core del sistema
 
-Hace de GPS de cada unidad: lee de la base las unidades activas con clave de dispositivo y envía lecturas a `/api/lecturas`.
+Flujo completo: **simulador → `/api/lecturas` → serie de tiempo → motor de acciones → supervisor → chofer → verificación → monitoreo**.
+
+### Simulador de flota
+
+Hace de GPS de cada unidad: lee de la base las unidades activas con clave de dispositivo y envía lecturas a `/api/lecturas`. Además lee las acciones vigentes y el chofer simulado las obedece (omite o se detiene), salvo una proporción que incumple a propósito para poder demostrar el estado *incumplida*.
 
 ```bash
-npm run simulador            # ocupación normal
-npm run simulador -- --alta  # la primera unidad de cada ruta va casi llena
+npm run simulador                      # ocupación normal
+npm run simulador -- --alta            # la primera unidad de cada ruta va casi llena
+npm run simulador -- --alta --debug    # además muestra por qué el motor no generó acciones
 ```
 
-Variables opcionales en `.env.local`: `API_URL` (por defecto `http://localhost:3000`; pon el enlace de Vercel para probar el deploy) e `INTERVALO` (segundos entre lecturas). Requiere al menos una unidad activa con clave de dispositivo y una ruta de 2 o más paradas.
+Variables opcionales en `.env.local`: `API_URL` (por defecto `http://localhost:3000`; pon el enlace de Vercel para probar el deploy), `INTERVALO` (segundos entre lecturas) e `INCUMPLIMIENTO` (0 a 1, por defecto 0.2).
 
-## Motor de acciones
+### Motor de acciones
 
-Cada lectura que llega a `/api/lecturas` se evalúa (`controllers/motor.js`, reglas en `lib/reglas.js`):
+Cada lectura que llega a `/api/lecturas` se evalúa (`controllers/motor.js`, reglas puras en `lib/reglas.js`):
 
-1. Promedio móvil de ocupación de los últimos 60 s (pipeline de agregación sobre la serie de tiempo).
+1. Promedio móvil de ocupación de los últimos 60 s (pipeline de agregación sobre la serie de tiempo, mínimo 3 lecturas).
 2. Si supera el umbral del tipo de ruta, se evalúa la siguiente parada: el tipo permite omitir, nadie pidió bajar, los que esperan no caben, no es obligatoria vigente, no se supera el máximo de omitidas consecutivas y la siguiente unidad llega en un tiempo razonable.
-3. Si es candidata, se crean dos acciones enlazadas en estado `propuesta`: «omitir paradas» (unidad llena) y «detenerse obligatoriamente» (siguiente unidad).
+3. Si es candidata, se crean dos acciones enlazadas en estado `propuesta`: «omitir paradas» (unidad llena) y «detenerse obligatoriamente» (siguiente unidad), con vigencia de 10 min.
 
-Las acciones se consultan, solo lectura, en `/api/acciones` (con sesión de administrador).
+### Ciclo de vida de una acción
 
-## Pendiente (siguientes etapas)
+`propuesta` → `emitida` (el supervisor aprueba; se emiten las dos enlazadas) → `confirmada` (el chofer confirma) → `ejecutada` o `incumplida`. El supervisor también puede `rechazar`.
 
-Colecciones del core (datos en tiempo real y acciones), simulador de flota, trazado de la ruta (LineString) y paneles de supervisor y chofer.
+La verificación ocurre con cada lectura nueva de la unidad (`verificarAcciones`, regla `decidirVerificacion`): una unidad que debía omitir y se detuvo en la parada queda `incumplida`; si pasó de largo, `ejecutada`. Al revés para «detenerse obligatoriamente».
+
+### Paneles
+
+| Rol | Ruta | Qué hace |
+|---|---|---|
+| Administrador | `/admin` | CRUD de usuarios, rutas, paradas, unidades, choferes y turnos |
+| Supervisor | `/supervisor` | Monitoreo (mapa en vivo, ocupación por unidad y ruta, conteo de acciones por unidad y chofer) y aprobación o rechazo de acciones |
+| Chofer | `/chofer` | Ve y confirma las acciones dirigidas a su unidad |
+
+El acceso por rol se controla en `middleware.js`. Los paneles reciben cambios de acciones en tiempo real por **Server-Sent Events** (`/api/panel/eventos`, que usa **Change Streams** de MongoDB; requiere Atlas o un replica set) y mantienen un sondeo de respaldo. El monitoreo de lecturas se actualiza cada 3 s. Las funciones de Vercel limitan la duración, así que el flujo se cierra a los ~50 s y el navegador se reconecta solo.
+
+### Datos de demostración
+
+```bash
+node --env-file=.env.local scripts/seed-datos.js
+```
+
+Crea 3 rutas de Quito, 36 paradas, 10 unidades, choferes ficticios, supervisores y turnos.
+
+### Pruebas
+
+```bash
+node pruebas/reglas.test.mjs   # reglas del motor y de verificación
+node pruebas/flota.test.mjs    # el chofer simulado obedece o incumple
+```
+
+## Pendiente
+
+Trazado de la ruta como LineString, reportes históricos y autenticación propia de los dispositivos GPS.

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Mapa from './Mapa';
 
 function Conteos({ titulo, filas }) {
   if (!filas.length) return null;
@@ -33,6 +34,7 @@ export default function Monitoreo() {
         <div className="kpi"><b>{d.promedio} %</b><span>Ocupación promedio</span></div>
         <div className="kpi"><b>{d.pendientes}</b><span>Acciones pendientes</span></div>
       </div>
+      <Mapa unidades={d.unidades} rutas={d.rutas ?? []} />
       {d.unidades.length === 0 ? <div className="vacio">No hay lecturas en los últimos 2 minutos. Inicia el simulador de flota.</div> : (
         <table>
           <thead><tr><th>Unidad</th><th>Ruta</th><th>Ocupación</th><th>Velocidad</th><th>Esperando</th><th>Siguiente parada</th></tr></thead>

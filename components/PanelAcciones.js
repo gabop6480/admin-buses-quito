@@ -24,8 +24,17 @@ export default function PanelAcciones({ modo, extra }) {
       setAcciones(d); setListo(true);
     } catch (e) { setError(e.message); }
   }, []);
-  // actualización periódica cada 3 s
-  useEffect(() => { cargar(); const t = setInterval(cargar, 3000); return () => clearInterval(t); }, [cargar]);
+  // Cambios en tiempo real por SSE (Change Streams); si el flujo falla, queda el sondeo cada 10 s como respaldo
+  useEffect(() => {
+    cargar();
+    const t = setInterval(cargar, 10000);
+    let es;
+    try {
+      es = new EventSource('/api/panel/eventos');
+      es.addEventListener('cambio', cargar);
+    } catch {}
+    return () => { clearInterval(t); es?.close(); };
+  }, [cargar]);
 
   async function ordenar(id, orden) {
     setError('');

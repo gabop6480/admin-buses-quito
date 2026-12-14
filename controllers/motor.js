@@ -1,5 +1,5 @@
 import { DatoTiempoReal, Accion, Unidad, Ruta, Turno } from '../models/index.js';
-import { CONFIG, contarConsecutivas, elegirSiguiente, razonPrevia, razonFinal } from '../lib/reglas.js';
+import { CONFIG, contarConsecutivas, elegirSiguiente, razonPrevia, razonFinal, decidirVerificacion } from '../lib/reglas.js';
 
 const VIGENTES = ['propuesta', 'emitida', 'confirmada'];
 
@@ -70,4 +70,18 @@ export async function evaluarLectura(dato, unidad) {
   omitir.accionEnlazada = obligatoria._id;
   await omitir.save();
   return { acciones: [omitir._id, obligatoria._id], razon: null };
+}
+
+// Verifica, con cada lectura nueva, si la unidad cumplió las acciones emitidas o confirmadas que le corresponden.
+// Devuelve cuántas acciones pasaron a ejecutada o incumplida.
+export async function verificarAcciones(dato, unidad) {
+  const ahora = new Date();
+  const pendientes = await Accion.find({ unidad: unidad._id, estado: { $in: ['emitida', 'confirmada'] }, venceEn: { $gt: ahora }, emitidaEn: { $exists: true } });
+  let cambios = 0;
+  for (const a of pendientes) {
+    const lecturas = await DatoTiempoReal.find({ unidad: unidad._id, instante: { $gte: a.emitidaEn } }).sort({ instante: 1 }).select('paradaSiguiente velocidad').lean();
+    const nuevo = decidirVerificacion({ tipo: a.tipo, parada: a.paradas[0].parada, lecturas });
+    if (nuevo) { await Accion.updateOne({ _id: a._id, estado: a.estado }, { $set: { estado: nuevo } }); cambios++; }
+  }
+  return cambios;
 }
