@@ -8,7 +8,7 @@ export default function Login() {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
     const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) });
-    if (r.ok) window.location.href = '/admin';
+    if (r.ok) { const { rol } = await r.json(); window.location.href = { admin: '/admin', supervisor: '/supervisor', chofer: '/chofer' }[rol] || '/admin'; }
     else setError((await r.json()).error);
   }
 

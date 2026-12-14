@@ -11,7 +11,7 @@ export async function POST(req) {
   if (!u || !(await bcrypt.compare(String(password || ''), u.password))) {
     return NextResponse.json({ error: 'Correo o contraseña incorrectos.' }, { status: 401 });
   }
-  const res = NextResponse.json({ ok: true });
+  const res = NextResponse.json({ ok: true, rol: u.rol.codigo });
   res.cookies.set('token', await firmar({ id: String(u._id), rol: u.rol.codigo }), {
     httpOnly: true, sameSite: 'lax', path: '/', maxAge: 8 * 3600, secure: process.env.NODE_ENV === 'production',
   });
