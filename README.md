@@ -2,8 +2,7 @@
 
 Módulo de administración (MVC) que alimenta el core del sistema de monitoreo en tiempo real de buses de Quito (SIU/SAE). Proyecto de Ingeniería Web, UDLA.
 
-**Deploy:** https://admin-buses-quito.vercel.app/  
-**Video:** (pega aquí el enlace de YouTube)
+**Deploy:** https://admin-buses-quito.vercel.app/
 
 ## Qué administra
 
