@@ -45,3 +45,12 @@ button, select, input { font: inherit; }
 .estado { float: right; font-weight: 600; font-size: 13px; text-transform: uppercase; }
 .enlace { margin-top: 8px; padding: 8px 10px; background: #f4f5f2; font-size: 14px; }
 .btns { margin-top: 10px; display: flex; gap: 8px; }
+.monitoreo { margin-bottom: 28px; }
+.monitoreo h3 { margin: 18px 0 8px; font-size: 16px; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.kpi { background: #fff; border: 1px solid var(--linea); padding: 12px 14px; }
+.kpi b { display: block; font-size: 24px; }
+.kpi span { color: #5b6670; font-size: 13px; }
+.barra { width: 120px; height: 8px; background: #e3e6e1; border-radius: 4px; overflow: hidden; margin-bottom: 3px; }
+.barra i { display: block; height: 100%; background: var(--verde); }
+.barra i.alta { background: var(--rojo); }

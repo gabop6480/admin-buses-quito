@@ -10,7 +10,7 @@ function Paradas({ a }) {
   return <p>{[...a.paradas].sort((x, y) => x.orden - y.orden).map((p) => <span className="chip" key={p.parada?._id}>{p.parada?.nombre}</span>)}</p>;
 }
 
-export default function PanelAcciones({ modo }) {
+export default function PanelAcciones({ modo, extra }) {
   const [acciones, setAcciones] = useState([]);
   const [error, setError] = useState('');
   const [listo, setListo] = useState(false);
@@ -44,6 +44,8 @@ export default function PanelAcciones({ modo }) {
         <form action="/api/auth/logout" method="post"><button>Cerrar sesión</button></form>
       </div>
       {error && <p className="error">{error}</p>}
+      {extra}
+      {supervisor && <h3>Acciones de control</h3>}
       {listo && lista.length === 0 && <div className="vacio">{supervisor ? 'Todavía no hay acciones propuestas. Aparecen cuando una unidad supera el umbral de ocupación.' : 'No tienes acciones pendientes.'}</div>}
       {lista.map((a) => {
         const v = vencida(a);
