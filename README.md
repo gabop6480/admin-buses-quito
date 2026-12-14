@@ -55,6 +55,16 @@ npm run simulador -- --alta  # la primera unidad de cada ruta va casi llena
 
 Variables opcionales en `.env.local`: `API_URL` (por defecto `http://localhost:3000`; pon el enlace de Vercel para probar el deploy) e `INTERVALO` (segundos entre lecturas). Requiere al menos una unidad activa con clave de dispositivo y una ruta de 2 o más paradas.
 
+## Motor de acciones
+
+Cada lectura que llega a `/api/lecturas` se evalúa (`controllers/motor.js`, reglas en `lib/reglas.js`):
+
+1. Promedio móvil de ocupación de los últimos 60 s (pipeline de agregación sobre la serie de tiempo).
+2. Si supera el umbral del tipo de ruta, se evalúa la siguiente parada: el tipo permite omitir, nadie pidió bajar, los que esperan no caben, no es obligatoria vigente, no se supera el máximo de omitidas consecutivas y la siguiente unidad llega en un tiempo razonable.
+3. Si es candidata, se crean dos acciones enlazadas en estado `propuesta`: «omitir paradas» (unidad llena) y «detenerse obligatoriamente» (siguiente unidad).
+
+Las acciones se consultan, solo lectura, en `/api/acciones` (con sesión de administrador).
+
 ## Pendiente (siguientes etapas)
 
 Colecciones del core (datos en tiempo real y acciones), simulador de flota, trazado de la ruta (LineString) y paneles de supervisor y chofer.

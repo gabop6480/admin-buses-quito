@@ -1,6 +1,7 @@
 // Simulador de flota: hace de GPS de cada unidad y envía lecturas a /api/lecturas.
 // Uso:  npm run simulador            (ocupación normal)
 //       npm run simulador -- --alta  (la primera unidad de cada ruta va casi llena)
+//       agrega --debug para ver por qué el motor no generó acciones
 import mongoose from 'mongoose';
 import { pathToFileURL } from 'node:url';
 import { Unidad } from '../models/index.js';
@@ -8,6 +9,7 @@ import { crearEstado, avanzar } from './flota.js';
 
 const API_URL = (process.env.API_URL || 'http://localhost:3000').replace(/\/$/, '');
 const INTERVALO = Number(process.env.INTERVALO || 3) * 1000;
+const DEBUG = process.argv.includes('--debug');
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function enviar(e, l) {
@@ -19,6 +21,8 @@ async function enviar(e, l) {
     const d = await r.json().catch(() => ({}));
     const estado = r.ok ? 'ok' : `ERROR ${r.status}: ${d.error || ''}`;
     console.log(`${e.placa} | ${l.pasajerosABordo}/${e.capacidad} (${pct}%) | ${l.velocidad} km/h | esperando ${l.pasajerosEsperando} | ${estado}`);
+    if (DEBUG && !d.acciones?.length && d.descarte) console.log(`   (sin acción: ${d.descarte})`);
+    if (d.acciones?.length) console.log(`   >>> ${e.placa}: el motor generó ${d.acciones.length} acciones de control`);
   } catch (err) {
     console.log(`${e.placa} | no se pudo conectar con ${API_URL} (${err.message})`);
   }

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { conectar } from '../lib/db.js';
 import { cedulaValida, placaValida, passwordValida } from '../lib/validators.js';
-import { Rol, Usuario, TipoRuta, Parada, Ruta, Unidad, Chofer, Turno } from '../models/index.js';
+import { Rol, Usuario, TipoRuta, Parada, Ruta, Unidad, Chofer, Turno, Accion } from '../models/index.js';
 
 const entre = (v, a, b) => v !== '' && v != null && !isNaN(v) && +v >= a && +v <= b;
 
@@ -10,6 +10,8 @@ const entre = (v, a, b) => v !== '' && v != null && !isNaN(v) && +v >= a && +v <
 // usado (dependencias que impiden borrar) y preparar() = validaciones del back-end.
 export const RECURSOS = {
   roles: { modelo: Rol },
+  // solo lectura: las crea el motor de acciones
+  acciones: { modelo: Accion, populate: ['unidad', 'chofer', 'paradas.parada'] },
 
   usuarios: {
     modelo: Usuario, populate: 'rol', refs: { rol: Rol }, usado: [[Chofer, 'usuario']],
