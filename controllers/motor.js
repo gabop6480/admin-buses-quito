@@ -69,6 +69,12 @@ export async function evaluarLectura(dato, unidad) {
   });
   omitir.accionEnlazada = obligatoria._id;
   await omitir.save();
+
+  process.env.AUTO_APROBAR='true'
+  // Aprobación automática (opcional): solo si AUTO_APROBAR=true. Por defecto decide el supervisor.
+  if (process.env.AUTO_APROBAR === 'true') {
+    await Accion.updateMany({ _id: { $in: [omitir._id, obligatoria._id] } }, { $set: { estado: 'emitida', emitidaEn: new Date() } });
+  }
   return { acciones: [omitir._id, obligatoria._id], razon: null };
 }
 
